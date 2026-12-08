@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mirage Vision Studio — 22 MB On-Device VLM + OCR + Segmentation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <h1>Mirage <span>Vision Studio</span></h1>
+          <span class="subtitle">Cactus Compute · 22 MB 2-bit WebAssembly VLM · 100% Local</span>
+        </div>
+      </div>
+
+      <div class="topbar-metrics">
+        <div class="metric-chip" title="WebAssembly Runtime & Weights Status">
+          <span class="status-dot" id="engineDot"></span>
+          <span id="engineStatusText">Engine Idle</span>
+        </div>
+        <div class="metric-chip mono" id="latencyChip" title="Last forward-pass duration">
+          <span>Pass:</span> <strong id="latencyValue">—</strong>
+        </div>
+        <div class="metric-chip mono" id="fpsChip" hidden title="Live webcam frames per second">
+          <span>FPS:</span> <strong id="fpsValue">0.0</strong>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- LEFT PANEL: Input Sources, Settings, Engine Progress, Reasoning -->
+      <aside class="panel left-panel">
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Input Source</h2>
+          </div>
+
+          <div class="mode-tabs" role="tablist">
+            <button class="mode-tab active" id="tabImageMode" data-mode="image" role="tab" aria-selected="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+              Image / Upload
+            </button>
+            <button class="mode-tab" id="tabCameraMode" data-mode="camera" role="tab" aria-selected="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2" ry="2"/></svg>
+              Live Webcam
+            </button>
+          </div>
+
+          <!-- IMAGE UPLOAD CONTROLS -->
+          <div id="imageControls" class="source-box">
+            <div class="dropzone" id="dropzone">
+              <input type="file" id="fileInput" accept="image/*" hidden />
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" x2="12" y1="3" y2="15" />
+              </svg>
+              <div class="drop-title">Drop photo, paste, or <span>browse</span></div>
+              <div class="drop-sub">JPG, PNG, WebP · Never leaves your browser</div>
+            </div>
+
+            <div class="sample-strip">
+              <span class="sample-label">Try sample:</span>
+              <div class="sample-buttons">
+                <button class="sample-btn" data-sample="samples/haldiram-receipt.jpg" data-name="haldiram-receipt.jpg" data-auto-receipt="true">Haldiram Receipt</button>
+                <button class="sample-btn" data-sample="samples/stop-sign.jpg" data-name="stop-sign.jpg">Stop Sign (OCR)</button>
+                <button class="sample-btn" data-sample="samples/cats-sofa.jpg" data-name="cats-sofa.jpg">Cats & Remotes</button>
+                <button class="sample-btn" data-sample="samples/kitchen-chef.jpg" data-name="kitchen-chef.jpg">Kitchen Scene</button>
+              </div>
+            </div>
+
+            <div class="action-row">
+              <button class="btn btn-primary" id="analyzeBtn" disabled>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                Analyze Image
+              </button>
+              <button class="btn btn-ghost" id="clearBtn">Clear</button>
+            </div>
+          </div>
+
+          <!-- LIVE WEBCAM CONTROLS -->
+          <div id="cameraControls" class="source-box" hidden>
+            <div class="field-group">
+              <label for="cameraSelect">Camera Device</label>
+              <select id="cameraSelect">
+                <option value="">Default Webcam</option>
+              </select>
+            </div>
+
+            <div class="action-row">
+              <button class="btn btn-primary" id="startCameraBtn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+                Start Live Vision
+              </button>
+              <button class="btn btn-danger" id="stopCameraBtn" hidden>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                Stop
+              </button>
+              <button class="btn btn-ghost" id="pauseCameraBtn" disabled title="Freeze current frame">Pause</button>
+            </div>
+
+            <div class="camera-hint">
+              Continuous local WASM inference loop — point your webcam at objects, mugs, books, signs, or labels!
+            </div>
+          </div>
+        </section>
+
+        <!-- MODEL OPTIONS -->
+        <section class="panel-section">
+          <div class="section-header">
+            <h2>Inference Settings</h2>
+          </div>
+
+          <div class="settings-grid">
+            <div class="field-group">
+              <label for="langSelect">Language</label>
+              <select id="langSelect">
+                <option value="">Auto / English (en)</option>
+                <option value="en">English (en)</option>
+                <option value="de">Deutsch (de)</option>
+                <option value="fr">Français (fr)</option>
+                <option value="es">Español (es)</option>
+                <option value="it">Italiano (it)</option>
+                <option value="nl">Nederlands (nl)</option>
+                <option value="pl">Polski (pl)</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label for="resSelect">Input Resolution</label>
+              <select id="resSelect">
+                <option value="384">384 px (Fastest Webcam)</option>
+                <option value="512" selected>512 px (Native Mirage Canvas)</option>
+                <option value="768">768 px (High Detail OCR)</option>
+                <option value="1024">1024 px (Max Edge)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-group" style="margin-top: 8px;">
+            <label for="keywordsInput">Priority Keywords <span class="muted">(optional, comma-separated)</span></label>
+            <input type="text" id="keywordsInput" placeholder="e.g. Raspberry Pi, multimeter, espresso" />
+          </div>
+        </section>
+
+        <!-- WASM ENGINE LOADER -->
+        <section class="panel-section" id="engineSection">
+          <div class="section-header">
+            <h2>Local WASM Engine</h2>
+            <span class="badge" id="engineBadge">standby</span>
+          </div>
+
+          <div class="progress-item">
+            <div class="progress-label">
+              <span class="mono">cactus.wasm (v4.2.2)</span>
+              <span class="mono" id="wasmPct">—</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="wasmBar"></div></div>
+          </div>
+
+          <div class="progress-item">
+            <div class="progress-label">
+              <span class="mono">mirage.cact (2-bit · 51.3M)</span>
+              <span class="mono" id="modelPct">—</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="modelBar"></div></div>
+          </div>
+
+          <button class="btn btn-ghost btn-sm full-width" id="preloadBtn" style="margin-top: 8px;">
+            Preload Engine & Weights Now
+          </button>
+        </section>
+
+        <!-- REASONING TRACE -->
+        <section class="panel-section" id="reasoningSection" hidden>
+          <div class="section-header">
+            <h2>Scene Description & Trace</h2>
+            <span class="badge badge-accent" id="detectedLangBadge" hidden>en</span>
+          </div>
+          <div class="reasoning-steps" id="reasoningBody"></div>
+        </section>
+      </aside>
+
+      <!-- CENTER PANEL: Interactive Canvas / Live Video + Raw JSON Terminal -->
+      <section class="center-panel">
+        <div class="viewport-card">
+          <div class="viewport-toolbar">
+            <div class="overlay-toggles" role="group" aria-label="Visual overlay layers">
+              <label class="toggle-pill"><input type="checkbox" id="toggleMasks" checked /> <span>Masks</span></label>
+              <label class="toggle-pill"><input type="checkbox" id="toggleBoxes" checked /> <span>Boxes</span></label>
+              <label class="toggle-pill"><input type="checkbox" id="toggleLabels" checked /> <span>Labels</span></label>
+              <label class="toggle-pill"><input type="checkbox" id="toggleText" checked /> <span>OCR Text</span></label>
+              <label class="toggle-pill"><input type="checkbox" id="toggleRelations" checked /> <span>Relations</span></label>
+              <label class="toggle-pill"><input type="checkbox" id="toggleSpotlight" checked /> <span>Spotlight</span></label>
+            </div>
+            <div class="viewport-meta mono" id="viewportMeta">No input active</div>
+          </div>
+
+          <div class="stage-container" id="stageContainer">
+            <div class="empty-stage" id="emptyStage">
+              <div class="empty-icon">
+                <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                  <circle cx="12" cy="13" r="3" />
+                </svg>
+              </div>
+              <h3>Ready for Local Vision</h3>
+              <p>Pick a sample photo, drop your own image, or switch to <strong>Live Webcam</strong> to see Mirage detect objects, draw masks, read text, map spatial relations, and fill JSON forms in real time.</p>
+            </div>
+
+            <div class="media-stage" id="mediaStage" hidden>
+              <video id="webcamVideo" playsinline muted autoplay hidden></video>
+              <canvas id="displayCanvas"></canvas>
+              <div class="live-indicator" id="liveBadge" hidden>
+                <span class="pulse-dot"></span> LIVE WEBCAM
+              </div>
+            </div>
+          </div>
+
+          <div class="status-bar" id="statusBar">
+            <span id="statusMessage">Idle — select an image or start live camera.</span>
+          </div>
+        </div>
+
+        <!-- RAW JSON OUTPUT -->
+        <div class="terminal-card">
+          <div class="terminal-header">
+            <div class="term-title">
+              <span class="dots"><i></i><i></i><i></i></span>
+              <span class="mono">cactus_describe() → structured JSON</span>
+            </div>
+            <div class="term-actions">
+              <button class="btn btn-ghost btn-xs" id="copyJsonBtn">Copy JSON</button>
+            </div>
+          </div>
+          <pre class="terminal-pre mono" id="jsonOutput">// Structured perception record from Mirage (0–1000 normalized coordinates) will appear here.</pre>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: Inspector Tabs (Perception vs. Form Extraction) -->
+      <aside class="panel right-panel">
+        <div class="inspector-tabs">
+          <button class="insp-tab active" data-insp="perception" id="inspTabPerception">
+            Perception
+          </button>
+          <button class="insp-tab" data-insp="receipt" id="inspTabReceipt">
+            Receipt & Bill
+          </button>
+          <button class="insp-tab" data-insp="form" id="inspTabForm">
+            Decisions
+          </button>
+        </div>
+
+        <!-- TAB 1: PERCEPTION INSPECTOR -->
+        <div id="perceptionPane" class="inspector-pane">
+          <div class="panel-section">
+            <div class="slider-header">
+              <label for="confSlider">Min Confidence Filter</label>
+              <span class="badge mono" id="confBadge">0.00</span>
+            </div>
+            <input type="range" id="confSlider" min="0" max="95" value="0" step="1" />
+          </div>
+
+          <div id="inspectorEmpty" class="empty-note">
+            Run an image or webcam pass to inspect scene ontology, objects, masks, OCR text, and spatial relationships.
+          </div>
+
+          <!-- SCENE ATTRIBUTES -->
+          <section class="panel-section" id="sceneSection" hidden>
+            <div class="section-header">
+              <h2>Scene Context</h2>
+            </div>
+            <div class="pill-grid" id="scenePills"></div>
+          </section>
+
+          <!-- DETECTED OBJECTS -->
+          <section class="panel-section" id="objectsSection" hidden>
+            <div class="section-header">
+              <h2>Objects & Masks</h2>
+              <span class="badge mono" id="objectsCount">0</span>
+            </div>
+            <div class="hint-micro">Hover or click an item to spotlight its segmentation mask</div>
+            <ul class="entity-list" id="objectsList"></ul>
+          </section>
+
+          <!-- OCR TEXT -->
+          <section class="panel-section" id="ocrSection" hidden>
+            <div class="section-header">
+              <h2>OCR Text Reader</h2>
+              <span class="badge mono" id="ocrCount">0</span>
+            </div>
+            <ul class="entity-list" id="ocrList"></ul>
+          </section>
+
+          <!-- SPATIAL RELATIONS & EVENTS -->
+          <section class="panel-section" id="relationsSection" hidden>
+            <div class="section-header">
+              <h2>Spatial Relations</h2>
+              <span class="badge mono" id="relationsCount">0</span>
+            </div>
+            <ul class="relation-list" id="relationsList"></ul>
+          </section>
+        </div>
+
+        <!-- TAB 2: RECEIPT & BILL ANALYZER -->
+        <div id="receiptPane" class="inspector-pane" hidden>
+          <section class="panel-section">
+            <div class="section-header">
+              <h2>Tiled Mirage Receipt Scanner</h2>
+              <span class="badge mono" id="receiptTimeBadge" hidden>—</span>
+            </div>
+            <p class="small-desc">
+              Slices tall receipts into 3 overlapping high-DPI horizontal bands so Mirage's 2-bit CTC reader captures every line item, tax row, and bill total without 512px downscale clipping.
+            </p>
+            <button class="btn btn-primary full-width" id="scanReceiptBtn" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg>
+              Scan Receipt &amp; Extract Total
+            </button>
+          </section>
+
+          <section class="panel-section" id="receiptResultsSection">
+            <div id="receiptResultsBody">
+              <div class="empty-note" style="padding: 14px 0;">
+                Upload a receipt photo (or click <strong>Haldiram Receipt</strong> sample) and click <strong>Scan Receipt &amp; Extract Total</strong>.
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 3: STRUCTURED DECISIONS & FORM EXTRACTION -->
+        <div id="formPane" class="inspector-pane" hidden>
+          <section class="panel-section">
+            <div class="section-header">
+              <h2>Schema-Constrained Decisions</h2>
+            </div>
+            <p class="small-desc">
+              Ask Mirage to make structured decisions (`enum` choices with calibrated probabilities, bounded `integer` counts, or `string` fields) on the active image or webcam frame.
+            </p>
+
+            <div class="field-group">
+              <label for="formPresetSelect">Schema Preset</label>
+              <select id="formPresetSelect">
+                <option value="general">Scene Triage & Safety Check</option>
+                <option value="traffic">Traffic & Street Sign Classifier</option>
+                <option value="desk">Desk / Workspace Inventory</option>
+                <option value="retail">Product & Packaging Inspector</option>
+              </select>
+            </div>
+
+            <div class="field-group" style="margin-top: 8px;">
+              <label for="formSchemaInput">JSON Form Schema</label>
+              <textarea id="formSchemaInput" class="mono" rows="9" spellcheck="false"></textarea>
+            </div>
+
+            <div class="action-row" style="margin-top: 10px;">
+              <button class="btn btn-accent full-width" id="runFormBtn" disabled>
+                Run Form Extraction
+              </button>
+            </div>
+            <label class="checkbox-row" style="margin-top: 8px;">
+              <input type="checkbox" id="liveFormToggle" />
+              <span>Also evaluate form during Live Webcam</span>
+            </label>
+          </section>
+
+          <section class="panel-section" id="formResultsSection">
+            <div class="section-header">
+              <h2>Decision Probabilities</h2>
+              <span class="badge mono" id="formTimeBadge" hidden>—</span>
+            </div>
+            <div id="formResultsBody" class="form-results">
+              <div class="empty-note" style="padding: 12px 0;">Load an image or start the camera, then click <strong>Run Form Extraction</strong>.</div>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

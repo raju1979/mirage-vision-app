@@ -1,0 +1,15 @@
+{
+  "name": "mirage-vision-app",
+  "version": "1.0.0",
+  "description": "100% client-side in-browser live webcam & image vision analyzer powered by Cactus Mirage (22 MB WebAssembly VLM)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --port 5173"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
